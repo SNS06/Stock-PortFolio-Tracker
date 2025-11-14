@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Portfolio Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: #f4f6f8;
+      display: flex;
+      height: 100vh;
+    }
+    /* Sidebar */
+    .sidebar {
+      width: 230px;
+      background: #2c3e50;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      padding-top: 20px;
+    }
+    .sidebar h2 { text-align: center; margin-bottom: 20px; font-size: 18px; }
+    .sidebar button {
+      padding: 12px 15px; margin: 5px 10px;
+      background: #34495e; color: #fff;
+      border: none; border-radius: 5px;
+      text-align: left; cursor: pointer;
+      transition: all 0.3s;
+    }
+    .sidebar button:hover, .sidebar button.active-btn { background: #1abc9c; }
+    /* Main content */
+    .content { flex: 1; padding: 20px; overflow-y: auto; }
+    h1 { margin-top: 0; font-size: 28px; color: #333; }
+    /* Sections */
+    .section { display: none; }
+    .section.active { display: block; }
+    /* Dashboard cards */
+    .dashboard-grid { display: flex; gap: 20px; margin-bottom: 20px; }
+    .summary-card {
+      flex: 1; padding: 20px; background: white;
+      border-radius: 10px; box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+      text-align: center; font-size: 18px; transition: transform 0.2s;
+    }
+    .summary-card:hover { transform: scale(1.03); }
+    /* Chart cards */
+    .chart-card {
+      margin: 20px 0; padding: 20px; background: white;
+      border-radius: 10px; box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+      text-align: center; height: 400px; display: flex; flex-direction: column; justify-content: center;
+    }
+    canvas { width: 100% !important; height: 100% !important; }
+    /* Tables */
+    table {
+      width: 100%; border-collapse: collapse; margin-top: 10px;
+      background: white; border-radius: 10px; overflow: hidden;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+    }
+    th, td { padding: 12px; text-align: center; font-size: 14px; }
+    th { background: #1abc9c; color: white; font-weight: bold; }
+    tr:nth-child(even) { background: #f9f9f9; }
+    tr:hover { background: #f1f1f1; }
+    .profit { color: #27ae60; font-weight: bold; }
+    .loss { color: #e74c3c; font-weight: bold; }
+    .btn-small { padding:6px 8px; border-radius:6px; border:none; cursor:pointer; }
+    .btn-delete { background:#e74c3c; color:white; }
+  </style>
+</head>
+<body>
+
+  <!-- Sidebar Navigation -->
+  <div class="sidebar">
+    <h2>Dashboard</h2>
+    <button onclick="showSection('profitByCompany', this)" class="active-btn">Profit/Loss by Company</button>
+    <button onclick="showSection('monthlyProfitLoss', this)">Monthly Profit/Loss</button>
+    <button onclick="showSection('transactionHistory', this)">Transaction History</button>
+    <button onclick="showSection('portfolioSummary', this)">Portfolio Summary</button>
+    <button onclick="window.location.href='input.html'">Add New Transaction</button>
+    <button id="refreshPortfolio">Refresh Dashboard</button>
+  </div>
+
+  <!-- Main Content -->
+  <div class="content">
+    <h1>Portfolio Dashboard</h1>
+
+    <!-- Summary Cards -->
+    <div class="dashboard-grid">
+      <div class="summary-card">
+        <h3>Total Portfolio Value</h3>
+        <p id="totalValue">₹0</p>
+      </div>
+      <div class="summary-card">
+        <h3>Total Gain/Loss</h3>
+        <p id="totalGainLoss">₹0</p>
+      </div>
+    </div>
+
+    <!-- Sections -->
+    <div id="profitByCompany" class="section active">
+      <div class="chart-card">
+        <h2>Profit/Loss by Company</h2>
+        <canvas id="barGraph"></canvas>
+      </div>
+    </div>
+
+    <div id="monthlyProfitLoss" class="section">
+      <div class="chart-card">
+        <h2>Monthly Profit/Loss</h2>
+        <canvas id="lineGraph"></canvas>
+      </div>
+    </div>
+
+    <div id="transactionHistory" class="section">
+      <h2>Transaction History</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Company</th>
+            <th>Symbol</th>
+            <th>Type</th>
+            <th>Quantity</th>
+            <th>Price</th>
+            <th>Current Price</th>
+            <th>Profit/Loss</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="transactionBody"></tbody>
+      </table>
+    </div>
+
+    <div id="portfolioSummary" class="section">
+      <div class="chart-card">
+        <h2>Portfolio Allocation</h2>
+        <canvas id="pieChart"></canvas>
+      </div>
+      <h2>Portfolio Summary</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Symbol</th>
+            <th>Total Quantity</th>
+            <th>Total Invested</th>
+            <th>Current Value</th>
+            <th>Current Price</th>
+            <th>Total Profit/Loss</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // Chart instances (so we can destroy before re-creating)
+    let pieChart = null;
+    let barChart = null;
+    let lineChart = null;
+
+    function showSection(id, btn) {
+      document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelectorAll('.sidebar button').forEach(b => b.classList.remove('active-btn'));
+      if (btn) btn.classList.add('active-btn');
+    }
+
+    // Helper: safe number formatting
+    function fmt(n) {
+      return '₹' + Number(n || 0).toFixed(2);
+    }
+
+    // Main loader (fetches portfolio and renders)
+    async function loadPortfolio() {
+      try {
+        const token = localStorage.getItem('token');
+        const res = await fetch('http://localhost:5000/portfolio', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+
+        if (!res.ok) {
+          console.error('Failed to load portfolio:', res.status, res.statusText);
+          // show a minimal fallback
+          document.getElementById('transactionBody').innerHTML = `<tr><td colspan="9">Failed to fetch portfolio. Check server/network.</td></tr>`;
+          return;
+        }
+
+        const portfolio = await res.json();
+
+        const tableBody = document.getElementById('tableBody');
+        const transactionBody = document.getElementById('transactionBody');
+        tableBody.innerHTML = '';
+        transactionBody.innerHTML = '';
+
+        let totalValue = 0, totalPL = 0;
+        const companyMap = {};
+        const monthlyMap = {};
+
+        // Render rows and build aggregates
+        portfolio.forEach(item => {
+          const qty = Number(item.quantity);
+          const price = Number(item.price);
+          const currPrice = Number(item.current_price);
+
+          // Correct P/L logic for BUY vs SELL
+          let pl = 0;
+          if (String(item.transaction_type).toUpperCase() === "BUY") {
+            pl = (currPrice - price) * qty; // unrealized for holdings
+          } else if (String(item.transaction_type).toUpperCase() === "SELL") {
+            pl = (price - currPrice) * qty; // realized profit (sold higher than current => positive)
+          } else {
+            // fallback
+            pl = (currPrice - price) * qty;
+          }
+
+          totalValue += currPrice * qty;
+          totalPL += pl;
+
+          if (!companyMap[item.company_name]) {
+            companyMap[item.company_name] = { pl: 0, value: 0, qty: 0, price: 0, currPrice: 0 };
+          }
+          companyMap[item.company_name].pl += pl;
+          companyMap[item.company_name].value += currPrice * qty;
+          companyMap[item.company_name].qty += qty;
+          companyMap[item.company_name].price += price * qty; // aggregated invested amount
+          companyMap[item.company_name].currPrice = currPrice;
+
+          const monthKey = new Date(item.date).toISOString().slice(0,7);
+          monthlyMap[monthKey] = (monthlyMap[monthKey] || 0) + pl;
+
+          transactionBody.innerHTML += `
+            <tr data-id="${item.id}">
+              <td>${new Date(item.date).toLocaleDateString()}</td>
+              <td>${item.company_name}</td>
+              <td>${item.company_symbol}</td>
+              <td>${item.transaction_type}</td>
+              <td>${qty}</td>
+              <td>${price.toFixed(2)}</td>
+              <td>${currPrice.toFixed(2)}</td>
+              <td class="${pl>=0 ? 'profit' : 'loss'}">${pl.toFixed(2)}</td>
+              <td>
+                <button class="btn-small btn-delete deleteBtn" data-id="${item.id}">Delete</button>
+              </td>
+            </tr>
+          `;
+        });
+
+        document.getElementById('totalValue').textContent = fmt(totalValue);
+        document.getElementById('totalGainLoss').textContent = fmt(totalPL);
+
+        // Clean up previous charts if they exist to avoid duplicates
+        if (pieChart) { try { pieChart.destroy(); } catch(e){} pieChart = null; }
+        if (barChart) { try { barChart.destroy(); } catch(e){} barChart = null; }
+        if (lineChart) { try { lineChart.destroy(); } catch(e){} lineChart = null; }
+
+        // Pie Chart (allocation)
+        const pieLabels = Object.keys(companyMap);
+        const pieData = Object.values(companyMap).map(c => c.value);
+        const pieCtx = document.getElementById('pieChart').getContext('2d');
+        pieChart = new Chart(pieCtx, {
+          type: 'pie',
+          data: { labels: pieLabels, datasets:[{ data: pieData, backgroundColor: pieLabels.map((_,i)=>`hsl(${i*60},70%,50%)`) }] },
+          options: { responsive:true, maintainAspectRatio:false }
+        });
+
+        // Bar Chart (company-wise P/L)
+        const barLabels = Object.keys(companyMap);
+        const barData = Object.values(companyMap).map(c => c.pl);
+        const barCtx = document.getElementById('barGraph').getContext('2d');
+        barChart = new Chart(barCtx, {
+          type: 'bar',
+          data: { labels: barLabels, datasets:[{ data: barData, backgroundColor: barData.map(v=>v>=0?'#27ae60':'#e74c3c') }] },
+          options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} }
+        });
+
+        // Portfolio summary table
+        tableBody.innerHTML = '';
+        for (let company in companyMap) {
+          const c = companyMap[company];
+          // find a representative symbol from portfolio items
+          const symbol = (portfolio.find(p => p.company_name === company) || {}).company_symbol || '';
+          tableBody.innerHTML += `
+            <tr>
+              <td>${company}</td>
+              <td>${symbol}</td>
+              <td>${c.qty}</td>
+              <td>${c.price.toFixed(2)}</td>
+              <td>${c.value.toFixed(2)}</td>
+              <td>${c.currPrice.toFixed(2)}</td>
+              <td class="${c.pl>=0 ? 'profit' : 'loss'}">${c.pl.toFixed(2)}</td>
+            </tr>
+          `;
+        }
+
+        // Line Chart (Monthly P/L)
+        const lineLabels = Object.keys(monthlyMap).sort();
+        const lineData = lineLabels.map(k => monthlyMap[k]);
+        const lineCtx = document.getElementById('lineGraph').getContext('2d');
+        lineChart = new Chart(lineCtx, {
+          type: 'line',
+          data: {
+            labels: lineLabels,
+            datasets: [{
+              label: 'Monthly Profit/Loss',
+              data: lineData,
+              borderColor: '#1abc9c',
+              backgroundColor: 'rgba(26, 188, 156,0.2)',
+              fill:true,
+              tension:0.3
+            }]
+          },
+          options: { responsive:true, maintainAspectRatio:false }
+        });
+
+      } catch(err) {
+        console.error('loadPortfolio error:', err);
+        document.getElementById('transactionBody').innerHTML = `<tr><td colspan="9">Error loading portfolio — check console</td></tr>`;
+      }
+    }
+
+    // Delegated delete handler (handles dynamically created delete buttons)
+    document.getElementById('transactionBody').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.deleteBtn');
+      if (!btn) return;
+      const id = btn.getAttribute('data-id');
+      if (!id) return;
+
+      // Confirm
+      if (!confirm('Delete this transaction? This action cannot be undone.')) return;
+
+      // Disable UI while processing
+      btn.disabled = true;
+      const originalText = btn.textContent;
+      btn.textContent = 'Deleting...';
+
+      try {
+        const token = localStorage.getItem('token');
+        const res = await fetch(`http://localhost:5000/portfolio/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: token ? { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' }
+        });
+
+        if (res.ok) {
+          // Success — reload the portfolio to re-render everything
+          await loadPortfolio();
+        } else {
+          // server returned an error
+          let errMsg = `Delete failed (${res.status})`;
+          try {
+            const j = await res.json();
+            errMsg = j.message || JSON.stringify(j);
+          } catch(_) {
+            errMsg = res.statusText || errMsg;
+          }
+          alert(errMsg);
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      } catch (err) {
+        console.error('Delete error', err);
+        alert('Network error while deleting. See console for details.');
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    });
+
+    // Wire up refresh button
+    document.getElementById('refreshPortfolio').addEventListener('click', loadPortfolio);
+    window.addEventListener('pageshow', loadPortfolio);
+
+    // initial load
+    loadPortfolio();
+  </script>
+</body>
+</html>

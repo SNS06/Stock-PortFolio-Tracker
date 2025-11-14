@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Stock Transaction</title>
+  <link rel="stylesheet" href="portfolio.css">
+  <!-- Disable cache -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+</head>
+<body class="input-page">
+  <h1>Add Stock Transaction</h1>
+
+  <form id="stockInputForm" class="form">
+    <div>
+      <label for="company">Company Name</label>
+      <input type="text" id="company" placeholder="Enter company name" required>
+    </div>
+    <div>
+      <label for="symbol">Stock Symbol</label>
+      <input type="text" id="symbol" placeholder="Enter stock symbol" required>
+    </div>
+    <div>
+      <label for="transactionType">Transaction Type</label>
+      <select id="transactionType" required>
+        <option value="BUY">Buy</option>
+        <option value="SELL">Sell</option>
+      </select>
+    </div>
+    <div>
+      <label for="quantity">Quantity</label>
+      <input type="number" id="quantity" placeholder="Enter quantity" step="1" required>
+    </div>
+    <div>
+      <label for="price">Price per Share</label>
+      <input type="number" id="price" placeholder="Enter price per share" step="0.01" required>
+    </div>
+    <button type="submit" class="btn">Add Transaction</button>
+  </form>
+
+  <br>
+  <button onclick="window.location.href='portfolio.html'" class="go-portfolio-btn" id="goToPortfolio">Go to Portfolio</button>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
+
